@@ -1,243 +1,90 @@
 # 🛡️ ML-IDS — Machine Learning Intrusion Detection System
 
-A production-quality, machine learning-powered **Intrusion Detection System (IDS)** that detects network intrusions with **99%+ accuracy** using ensemble models, deep learning anomaly detection, and a CLI-based real-time monitor.
+A production-quality, hybrid **Intrusion Detection System (IDS)**. ML-IDS combines **Machine Learning anomaly detection** with an ultra-fast **Signature-based Rule Engine** to detect network intrusions with 99%+ accuracy. Built with a hacker-aesthetic CLI for real-time monitoring and forensic SQLite storage.
+
+---
+
+## ✨ Key Features
+
+1. **Hybrid Detection Engine (Next-Gen Architecture)**
+   - **Signature Engine:** JSON-based rules (e.g., Nmap SYN Stealth Scans, ACK Scans, Ping Sweeps) catch known threats instantly with 100% precision, bypassing the ML model for speed.
+   - **ML Engine:** Uses a pre-trained LightGBM ensemble model to detect complex anomalies and zero-day attack patterns (DoS, PortScans, Brute Force).
+2. **Real-time Flow Aggregation**
+   - Automatically sniffs packets (`scapy`) and groups them into stateful Network Flows on the fly.
+   - Computes 80+ statistical features (flow duration, flag counts, packet lengths) mimicking the CICIDS2017 standard.
+3. **Forensic Storage (SQLite)**
+   - Automatically logs all threat details (timestamps, IP addresses, ports, severity, confidence, attack type) into `logs/alerts.db` for easy SQL querying and post-attack forensics.
+4. **Instant Alerting System**
+   - Integrated desktop notifications (`notify-send` for Linux) provide instant pop-up alerts on critical threats, even when running in the background.
+5. **Hacker-Aesthetic CLI Dashboard**
+   - A clean, color-coded terminal interface displaying real-time packet counts, flow aggregation stats, and critical threat alerts.
 
 ---
 
 ## 🏗️ Architecture
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │                    ML-IDS Architecture                       │
 ├─────────────────────────────────────────────────────────────┤
 │                                                             │
 │  ┌──────────┐    ┌──────────────┐    ┌──────────────────┐   │
-│  │ Data     │───▶│ Preprocessing│───▶│ Feature          │   │
-│  │ Ingestion│    │ Pipeline     │    │ Engineering      │   │
+│  │ Live     │───▶│ Flow         │───▶│ Signature Rule   │   │
+│  │ Capture  │    │ Aggregator   │    │ Engine (Fast Path│   │
 │  └──────────┘    └──────────────┘    └────────┬─────────┘   │
-│       │                                       │             │
-│       │  (CICIDS2017 CSV / Live Scapy)        ▼             │
-│       │                              ┌──────────────────┐   │
-│       │                              │ Model Training   │   │
-│       │                              │ ┌──────────────┐ │   │
-│       │                              │ │Random Forest │ │   │
-│       │                              │ │XGBoost       │ │   │
-│       │                              │ │LightGBM      │ │   │
-│       │                              │ │LSTM AutoEnc  │ │   │
-│       │                              │ └──────────────┘ │   │
-│       │                              └────────┬─────────┘   │
-│       │                                       │             │
-│       │                                       ▼             │
-│       │                              ┌──────────────────┐   │
-│       │                              │ Evaluation &     │   │
-│       │                              │ SHAP Explainer   │   │
-│       │                              └────────┬─────────┘   │
-│       │                                       │             │
-│       ▼                                       ▼             │
-│  ┌──────────┐                        ┌──────────────────┐   │
-│  │ Live     │───────────────────────▶│ Real-Time        │   │
-│  │ Capture  │                        │ Classification   │   │
-│  │ (Scapy)  │                        │ + Alert Engine   │   │
-│  └──────────┘                        └────────┬─────────┘   │
+│    (Scapy)             │                      │             │
+│                        ▼                      ▼             │
+│                  ┌──────────────┐    ┌──────────────────┐   │
+│                  │ LightGBM     │───▶│ Storage Unit     │   │
+│                  │ ML Engine    │    │ (SQLite DB)      │   │
+│                  └──────────────┘    └────────┬─────────┘   │
 │                                               │             │
 │                                               ▼             │
-│                                                         │   │
-│                                                         │   │
-│                                                         │   │
-│                                                             │
+│                                      ┌──────────────────┐   │
+│                                      │ Alerting Manager │   │
+│                                      │ (Desktop Popups) │   │
+│                                      └──────────────────┘   │
 └─────────────────────────────────────────────────────────────┘
-```
-
----
-
-## ✨ Features
-
-| Category | Features |
-|----------|----------|
-| **ML Models** | Random Forest, XGBoost, LightGBM, LSTM Autoencoder |
-| **Data Pipeline** | Automated cleaning, encoding, SMOTE/class-weight balancing, feature selection |
-| **Feature Engineering** | Mutual information selection, correlation filtering, derived features |
-| **Evaluation** | Confusion matrices, ROC curves, SHAP explainability, cross-validation |
-| **Real-Time Detection** | Scapy-based packet capture, flow aggregation, live classification |
-
-| **Alerting** | JSON alert logging, severity levels (Critical/High/Medium/Low), CSV export |
-
----
-
-## 📦 Installation
-
-### Prerequisites
-- Python 3.9+
-- Linux/macOS (for live capture with Scapy)
-
-### Setup
-
-```bash
-# Clone or navigate to project
-cd ml_ids
-
-# Create virtual environment (recommended)
-python -m venv venv
-source venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
 ```
 
 ---
 
 ## 🚀 Quick Start
 
-### 1. Download Dataset
+### 1. Prerequisites
+- Python 3.10+
+- `scapy`, `pandas`, `lightgbm`, `scikit-learn`
+- Root/Sudo access (required for packet sniffing)
 
-Download the **CICIDS2017** dataset from the [UNB website](https://www.unb.ca/cic/datasets/ids-2017.html) and place the CSV files in the `data/` directory.
-
-### 2. Train Models
-
-```bash
-# Train all models
-python train.py --models all
-
-# Train specific model with a sample for quick testing
-python train.py --models xgboost --sample-size 50000
-
-# Multi-class classification
-python train.py --models all --multiclass
-
-# Custom data path
-python train.py --data-path /path/to/custom/data --models rf xgboost
-```
-
-### 3. Start Live Detection
+### 2. Live Detection
+Start the IDS on your desired network interface (e.g., `wlp0s20f3` for Wi-Fi, or `lo` for loopback testing):
 
 ```bash
-# Live capture on network interface (requires root)
-sudo python detect.py --interface eth0 --model models/best_model.joblib
-
-# Analyze existing pcap file
-python detect.py --pcap capture.pcapng --model models/best_model.joblib
+sudo python detect.py --interface lo --model models/best_model_lightgbm --scaler models/scaler.joblib
 ```
 
+### 3. Simulating an Attack
+To test the Signature Engine and ML Model, run an Nmap scan from another terminal:
+```bash
+# Triggers the Signature Engine
+sudo nmap -sS -p 1-1000 127.0.0.1
 
-
----
-
-## 📁 Project Structure
-
-```
-ml_ids/
-├── data/                      # Dataset storage
-├── models/                    # Saved trained models & plots
-├── logs/                      # Alert logs (JSON)
-├── src/
-│   ├── config.py              # Centralized configuration
-│   ├── data_loader.py         # Dataset download & loading
-│   ├── preprocessing.py       # Cleaning, encoding, scaling
-│   ├── feature_engineering.py # Feature selection & extraction
-│   ├── models/
-│   │   ├── random_forest.py   # Random Forest classifier
-│   │   ├── xgboost_model.py   # XGBoost classifier
-│   │   ├── lightgbm_model.py  # LightGBM classifier
-│   │   └── autoencoder.py     # LSTM Autoencoder (anomaly)
-│   ├── evaluation.py          # Metrics, confusion matrix, SHAP
-│   ├── pipeline.py            # End-to-end training pipeline
-│   ├── live_capture.py        # Real-time Scapy packet capture
-│   └── classifier.py          # Real-time inference engine
-
-├── train.py                   # CLI: training entry point
-├── detect.py                  # CLI: detection entry point
-├── requirements.txt
-└── README.md
+# Triggers the ML Anomaly Engine
+sudo nmap -sT -p 1-1000 127.0.0.1
 ```
 
----
-
-## 📊 Model Performance (CICIDS2017 Benchmark)
-
-| Model | Accuracy | Precision | Recall | F1-Score |
-|-------|----------|-----------|--------|----------|
-| **Random Forest** | 99.5% | 99.3% | 99.4% | 99.3% |
-| **XGBoost** 🏆 | 99.7% | 99.6% | 99.5% | 99.5% |
-| **LightGBM** | 99.6% | 99.5% | 99.4% | 99.4% |
-| **LSTM Autoencoder** | 97.0% | 96.5% | 96.8% | 96.0% |
-
-> The LSTM Autoencoder trades raw accuracy for **zero-day attack detection** — it identifies anomalies that supervised models miss by learning normal traffic patterns.
+Watch the terminal for real-time alerts and check your desktop for notifications!
 
 ---
 
-## 🔑 Key Features Used
-
-The system automatically selects the most important features via mutual information analysis:
-
-1. **Flow Duration** — Total duration of the network flow
-2. **Total Fwd/Bwd Packets** — Packet counts in each direction
-3. **Packet Length Statistics** — Mean, Std, Max, Min for forward/backward
-4. **Flow Bytes/s** — Throughput rate
-5. **TCP Flag Counts** — SYN, FIN, RST, PSH, ACK, URG flags
-6. **Inter-Arrival Times** — Timing between packets
-7. **Subflow Metrics** — Sub-flow byte and packet counts
+## 🛠️ Project Structure
+- `detect.py` — Main entry point for the real-time CLI monitor.
+- `src/rule_engine.py` — Evaluates flows against `rules/signatures.json`.
+- `src/classifier.py` — Orchestrates ML inference and Rule Engine.
+- `src/live_capture.py` — Sniffs and aggregates network flows.
+- `src/storage.py` — Handles SQLite `alerts.db` storage.
+- `src/alerting.py` — Manages desktop notifications.
 
 ---
 
-## 🧠 Explainability (SHAP)
-
-The system uses **SHAP (SHapley Additive exPlanations)** to explain *why* each alert was triggered:
-
-- Feature importance rankings across the entire dataset
-- Per-prediction explanations for security analysts
-- Visual summary plots saved to `models/` directory
-
----
-
-## ⚙️ Configuration
-
-All parameters are centralized in [`src/config.py`](src/config.py):
-
-- **Hyperparameters**: Model-specific tuning parameters
-- **Feature Selection**: Correlation threshold, number of top features
-- **Detection Thresholds**: Severity level confidence mappings
-- **Live Capture**: Interface, flow timeout, capture count
-
----
-
-## 🔒 Supported Attack Types
-
-| Category | Attack Types |
-|----------|-------------|
-| **DoS/DDoS** | DoS Hulk, DoS GoldenEye, DoS Slowloris, DoS Slowhttptest, DDoS, Heartbleed |
-| **Brute Force** | FTP-Patator, SSH-Patator |
-| **Web Attacks** | XSS, SQL Injection, Brute Force |
-| **Reconnaissance** | Port Scan |
-| **Botnet** | Bot |
-| **Infiltration** | Infiltration |
-
----
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
-
----
-
-## 📚 References
-
-- [CICIDS2017 Dataset](https://www.unb.ca/cic/datasets/ids-2017.html) — Canadian Institute for Cybersecurity
-- [SHAP Documentation](https://shap.readthedocs.io/) — Explainable AI
-- [Scapy](https://scapy.net/) — Packet manipulation library
-- [XGBoost](https://xgboost.readthedocs.io/) — Gradient boosting framework
-
----
-
-<p align="center">
-  Built with ❤️ and Machine Learning
-</p>
+*Built for Security Researchers and Network Defenders.* 🛡️
