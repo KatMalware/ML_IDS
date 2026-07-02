@@ -1,0 +1,13 @@
+[
+  {
+    "name": "Nmap SYN Stealth Scan",
+    "attack_type": "PortScan",
+    "severity": "HIGH",
+    "confidence": 0.99,
+    "conditions": {
+      "syn_flag_count": { "operator": ">=", "value": 1 },
+      "total_bwd_packets": { "operator": "==", "value": 0 },
+      "flow_duration": { "operator": "<", "value": 5000000 }
+    }
+  }
+]
